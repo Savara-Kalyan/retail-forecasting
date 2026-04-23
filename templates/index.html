@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Forecasting API</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="header-left">
+      <span class="logo-icon">&#128200;</span>
+      <div>
+        <h1>Product Sales Forecasting</h1>
+        <p class="subtitle">ML-powered retail sales prediction API</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div id="status-badge" class="badge {% if model_ready %}badge-ok{% else %}badge-warn{% endif %}">
+        {% if model_ready %}
+          &#9679; Model Ready &mdash; {{ model_name }}
+        {% else %}
+          &#9679; Model Not Loaded
+        {% endif %}
+      </div>
+      <a href="/docs" target="_blank" class="btn-docs">Swagger Docs &#8599;</a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- ── Single Prediction ── -->
+  <section class="card">
+    <h2>&#9889; Single Store Prediction</h2>
+    <form id="predict-form">
+      <div class="form-grid">
+
+        <div class="form-group">
+          <label>Store ID</label>
+          <input type="number" id="store_id" value="1" min="1" max="365" required />
+        </div>
+
+        <div class="form-group">
+          <label>Store Type</label>
+          <select id="store_type">
+            <option value="S1">S1</option>
+            <option value="S2">S2</option>
+            <option value="S3">S3</option>
+            <option value="S4">S4</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Location Type</label>
+          <select id="location_type">
+            <option value="L1">L1</option>
+            <option value="L2">L2</option>
+            <option value="L3">L3</option>
+            <option value="L4">L4</option>
+            <option value="L5">L5</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Region Code</label>
+          <select id="region_code">
+            <option value="R1">R1</option>
+            <option value="R2">R2</option>
+            <option value="R3">R3</option>
+            <option value="R4">R4</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Forecast Date</label>
+          <input type="date" id="date" required />
+        </div>
+
+        <div class="form-group">
+          <label>Recent Avg Sales</label>
+          <input type="number" id="recent_sales" value="42784" min="0" step="100" />
+          <span class="hint-text">Used for lag features</span>
+        </div>
+
+        <div class="form-group toggle-group">
+          <label class="toggle-label">
+            <input type="checkbox" id="holiday" />
+            <span class="toggle-track"></span>
+            Holiday
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="discount" />
+            <span class="toggle-track"></span>
+            Discount Active
+          </label>
+        </div>
+
+      </div>
+
+      <button type="submit" class="btn-primary" id="predict-btn">
+        <span class="btn-icon">&#9889;</span> Predict Sales
+      </button>
+    </form>
+
+    <div id="result-box" class="result-box hidden">
+      <div class="result-inner">
+        <div>
+          <div class="result-label">Predicted Sales</div>
+          <div id="prediction-value" class="result-value">—</div>
+          <div id="result-meta" class="result-meta"></div>
+        </div>
+        <div id="result-details" class="result-details"></div>
+      </div>
+    </div>
+
+    <div id="error-box" class="error-box hidden"></div>
+  </section>
+
+  <!-- ── Batch Prediction ── -->
+  <section class="card">
+    <h2>&#128202; Batch Prediction</h2>
+    <p class="section-hint">
+      Send a JSON array of records. Each record uses the same fields as the single prediction form.
+      Maximum 500 records per request.
+    </p>
+    <textarea id="batch-input" rows="9" spellcheck="false" placeholder='[
+  {
+    "store_id": 1,
+    "store_type": "S1",
+    "location_type": "L3",
+    "region_code": "R1",
+    "date": "2019-06-15",
+    "holiday": 0,
+    "discount": 1,
+    "recent_sales": 45000
+  },
+  {
+    "store_id": 253,
+    "store_type": "S4",
+    "location_type": "L2",
+    "region_code": "R1",
+    "date": "2019-06-15",
+    "holiday": 0,
+    "discount": 0,
+    "recent_sales": 52000
+  }
+]'></textarea>
+    <button class="btn-secondary" id="batch-btn" onclick="batchPredict()">
+      <span class="btn-icon">&#128640;</span> Run Batch Prediction
+    </button>
+    <pre id="batch-result" class="code-block hidden"></pre>
+  </section>
+
+  <!-- ── API Reference ── -->
+  <section class="card">
+    <h2>&#128196; API Reference</h2>
+    <table class="api-table">
+      <thead>
+        <tr><th>Method</th><th>Endpoint</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="method get">GET</td><td>/health</td><td>Health check &amp; model status</td></tr>
+        <tr><td class="method get">GET</td><td>/model/info</td><td>Model type, feature list &amp; metadata</td></tr>
+        <tr><td class="method post">POST</td><td>/predict</td><td>Single store-date sales prediction</td></tr>
+        <tr><td class="method post">POST</td><td>/predict/batch</td><td>Batch predictions (up to 500 records)</td></tr>
+        <tr><td class="method get">GET</td><td>/docs</td><td>Interactive Swagger UI (auto-generated)</td></tr>
+        <tr><td class="method get">GET</td><td>/redoc</td><td>ReDoc API documentation</td></tr>
+      </tbody>
+    </table>
+
+    <div class="curl-block">
+      <div class="curl-header">
+        <span>cURL Example — Single Prediction</span>
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+      </div>
+      <pre id="curl-code">curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "store_id": 1,
+    "store_type": "S1",
+    "location_type": "L3",
+    "region_code": "R1",
+    "date": "2019-06-15",
+    "holiday": 0,
+    "discount": 1,
+    "recent_sales": 45000
+  }'</pre>
+    </div>
+
+    <div class="curl-block">
+      <div class="curl-header">
+        <span>Python Example</span>
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+      </div>
+      <pre>import requests
+
+response = requests.post("http://localhost:8000/predict", json={
+    "store_id": 1,
+    "store_type": "S1",
+    "location_type": "L3",
+    "region_code": "R1",
+    "date": "2019-06-15",
+    "holiday": 0,
+    "discount": 1,
+    "recent_sales": 45000
+})
+print(response.json())</pre>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>Product Sales Forecasting &mdash; FastAPI &middot; Scikit-learn &middot; XGBoost &middot; LightGBM</p>
+  <p>
+    <a href="/docs" target="_blank">Swagger UI</a> &middot;
+    <a href="/redoc" target="_blank">ReDoc</a> &middot;
+    <a href="/health" target="_blank">Health</a> &middot;
+    <a href="/model/info" target="_blank">Model Info</a>
+  </p>
+</footer>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
